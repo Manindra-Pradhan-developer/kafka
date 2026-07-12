@@ -1,0 +1,16 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Spring profile: docker
+#
+# Active when the app runs INSIDE a Docker container (via docker-compose.enhanced.yml).
+# Uses the INTERNAL listener (broker:29092) for container-to-container communication.
+#
+# For LOCAL development (mvn spring-boot:run) use the default profile which
+# connects to localhost:9092 (the PLAINTEXT / host-accessible listener).
+# ─────────────────────────────────────────────────────────────────────────────
+spring:
+  kafka:
+    bootstrap-servers: broker:29092     # INTERNAL listener — only reachable inside Docker network
+
+    streams:
+      properties:
+        bootstrap.servers: broker:29092

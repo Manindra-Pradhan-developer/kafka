@@ -1,0 +1,109 @@
+# .dockerignore - Exclude unnecessary files from Docker build context
+# This speeds up builds and reduces image size
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Documentation
+*.md
+README*
+CHANGELOG*
+LICENSE*
+docs/
+INTERVIEW_GUIDE.md
+PRESENTATION.md
+ARCHITECTURE.md
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.project
+.classpath
+.settings/
+.metadata/
+
+# Build outputs (except target/ which Maven uses)
+build/
+dist/
+out/
+bin/
+
+# Kafka state directories
+kafka-streams-state/
+build/kafka-streams-test-*/
+
+# Test files
+**/test-results/
+**/.pytest_cache/
+**/__pycache__/
+
+# Docker files (don't need in image)
+Dockerfile*
+.dockerignore
+docker-compose*.yml
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+Jenkinsfile
+azure-pipelines.yml
+
+# Logs
+logs/
+*.log
+*.log.*
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.~*
+
+# Environment files (security)
+.env
+.env.*
+*.env
+secrets/
+*.pem
+*.key
+
+# Monitoring
+monitoring/
+
+# Package managers
+node_modules/
+npm-debug.log
+yarn-error.log
+package-lock.json
+yarn.lock
+
+# Python
+*.pyc
+*.pyo
+venv/
+env/
+.Python
+
+# Maven wrapper (optional - uncomment if you want to exclude)
+# .mvn/
+# mvnw
+# mvnw.cmd
+
+# Target directory - KEEP THIS COMMENTED
+# We need target/ for the build stage, but we can exclude test results
+target/test-classes/
+target/surefire-reports/
+target/site/

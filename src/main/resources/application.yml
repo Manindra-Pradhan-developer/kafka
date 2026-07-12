@@ -1,0 +1,133 @@
+# =====================================================================
+#  Kafka Mastery — Production-grade Spring Boot + Kafka configuration
+# =====================================================================
+#  Every setting is annotated with WHY it matters for a
+#  HIGH-THROUGHPUT, LOW-LATENCY, ZERO-LAG pipeline.
+# =====================================================================
+
+server:
+  port: 8090
+
+spring:
+  application:
+    name: kafka-mastery
+
+  kafka:
+    bootstrap-servers: localhost:9092
+
+    # =============================================================
+    # PRODUCER — tuned for throughput with durability
+    # =============================================================
+    producer:
+      client-id: kafka-mastery-producer
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all                       # strongest durability (leader + all ISR)
+      retries: 2147483647             # effectively infinite; idempotence caps duplicates
+      properties:
+        enable.idempotence: true      # no duplicates even on retry
+        max.in.flight.requests.per.connection: 5   # allowed w/ idempotence
+        linger.ms: 20                 # wait up to 20ms to build batches (throughput)
+        batch.size: 65536             # 64KB batches
+        compression.type: lz4         # fast, high-ratio, CPU-friendly
+        buffer.memory: 67108864       # 64MB total producer buffer
+        delivery.timeout.ms: 120000
+        request.timeout.ms: 30000
+        # Sticky partitioner is default in modern clients -> better batching
+        spring.json.add.type.headers: false
+
+    # =============================================================
+    # CONSUMER — manual ack, high parallelism, zero-lag tuning
+    # =============================================================
+    consumer:
+      client-id: kafka-mastery-consumer
+      group-id: order-processing-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false       # manual ack -> exactly-once processing semantics
+      max-poll-records: 500           # bigger poll = more parallel work
+      fetch-min-size: 1024            # 1KB min fetch (reduce round trips)
+      fetch-max-wait: 100             # ms — cap latency
+      properties:
+        # Deserializer delegation for ErrorHandlingDeserializer
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: "com.kafka.mastery.model,java.util,java.lang"
+        spring.json.use.type.headers: false
+        # Session / heartbeat — detect dead consumers fast so partitions rebalance
+        session.timeout.ms: 30000
+        heartbeat.interval.ms: 3000
+        max.poll.interval.ms: 300000
+        # Partition assignor — CooperativeSticky = incremental rebalance (no stop-the-world)
+        partition.assignment.strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+        # Isolation level — read only committed for transactional producers
+        isolation.level: read_committed
+
+    listener:
+      # Manual ack after successful processing -> at-least-once with idempotent handlers = exactly-once effect
+      ack-mode: MANUAL_IMMEDIATE
+      # Concurrency PER LISTENER (also set via @KafkaListener(concurrency=...))
+      concurrency: 3
+      type: SINGLE                    # override to BATCH per-listener where needed
+      missing-topics-fatal: false
+      poll-timeout: 3000
+
+    # =============================================================
+    # KAFKA STREAMS — real-time processing topology
+    # =============================================================
+    streams:
+      application-id: order-streams-app
+      properties:
+        num.stream.threads: 3
+        processing.guarantee: exactly_once_v2      # transactional writes
+        commit.interval.ms: 100                    # low latency, EOS v2 friendly
+        replication.factor: 1
+        default.key.serde:   org.apache.kafka.common.serialization.Serdes$StringSerde
+        default.value.serde: org.springframework.kafka.support.serializer.JsonSerde
+        # State store — RocksDB tuning
+        state.dir: ./kafka-streams-state
+        cache.max.bytes.buffering: 10485760        # 10MB
+        spring.json.trusted.packages: "com.kafka.mastery.model,java.util,java.lang"
+
+    # =============================================================
+    # ADMIN — used by Spring to create topics at startup
+    # =============================================================
+    admin:
+      auto-create: true
+
+# =====================================================================
+# Application-specific config (topic names, partition counts)
+# =====================================================================
+app:
+  topics:
+    orders:            orders.v1
+    orders-dlt:        orders.v1.DLT
+    payments:          payments.v1
+    enriched-orders:   orders.enriched.v1
+    revenue-by-region: analytics.revenue-by-region.v1
+    fraud-alerts:      analytics.fraud-alerts.v1
+  partitions: 6
+  replication: 1
+
+# =====================================================================
+# Observability — expose Prometheus metrics & Kafka client metrics
+# =====================================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,kafka
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  level:
+    root: INFO
+    org.apache.kafka: WARN
+    org.springframework.kafka: INFO
+    com.kafka.mastery: INFO

@@ -1,0 +1,9 @@
+# Test profile — inherits application.yml, overrides for embedded Kafka
+spring:
+  kafka:
+    listener:
+      concurrency: 1
+    streams:
+      properties:
+        num.stream.threads: 1
+        replication.factor: 1
